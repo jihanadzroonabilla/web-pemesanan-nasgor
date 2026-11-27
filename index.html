@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Pesan Makan - Warung Nasi Goreng</title>
+  <?!= include('style'); ?>
+</head>
+<body>
+
+  <header>
+    <h1>Warung Nasi Goreng</h1>
+    <p>Klik menu untuk pilih level pedas, es/hangat, & catatan!</p>
+  </header>
+
+  <main>
+    <div id="kotakSukses" class="pesan-sukses" role="status" aria-live="polite"></div>
+
+    <!-- BAGIAN 1: DAFTAR KARTU MENU -->
+    <section class="kartu-bagian">
+      <h2>1. Pilih Menu</h2>
+      
+      <h3>Menu Makanan</h3>
+      <div id="wadahMakanan" class="grid-menu"></div>
+
+      <h3>Menu Minuman</h3>
+      <div id="wadahMinuman" class="grid-menu"></div>
+    </section>
+
+    <!-- BAGIAN 2: KERANJANG PESANAN -->
+    <section class="kartu-bagian">
+      <h2>2. Keranjang Pesanan Kamu</h2>
+      <div id="wadahKeranjang" class="daftar-keranjang">
+        <p style="color:#888; font-size:0.9rem;">Belum ada menu dipilih. Klik gambar menu di atas untuk menambahkan.</p>
+      </div>
+
+      <div class="ringkasan-total">
+        <span>Total Bayar:</span>
+        <span id="teksTotalHarga">Rp 0</span>
+      </div>
+      <div id="errorPorsi" class="pesan-error">Keranjang masih kosong! Pilih minimal 1 menu dulu ya.</div>
+    </section>
+
+    <!-- BAGIAN 3: FORM DATA PEMESAN & PEMBAYARAN -->
+    <section class="kartu-bagian">
+      <h2>3. Data Pemesan & Pembayaran</h2>
+      <form id="formPesanan" novalidate>
+
+        <div class="grup-form">
+          <label for="namaPemesan">Atas Nama (Wajib) *</label>
+          <input type="text" id="namaPemesan" name="namaPemesan" placeholder="Contoh: Sasa Aluna" required>
+          <div id="errorNama" class="pesan-error">Nama pemesan wajib diisi ya!</div>
+        </div>
+
+        <div class="grup-form">
+          <label for="tanggalPesan">Tanggal Pesan (Wajib) *</label>
+          <input type="date" id="tanggalPesan" name="tanggalPesan" required>
+          <div id="errorTanggal" class="pesan-error">Tanggal wajib diisi dan tidak boleh tanggal kemarin!</div>
+        </div>
+
+        <div class="grup-form">
+          <label for="tipePesanan">Tipe Pesanan (Wajib) *</label>
+          <select id="tipePesanan" name="tipePesanan" required>
+            <option value="">-- Pilih Takeaway atau Dine In --</option>
+            <option value="Takeaway (Bungkus)">Takeaway (Bungkus)</option>
+            <option value="Dine In (Makan di Tempat)">Dine In (Makan di Tempat)</option>
+          </select>
+          <div id="errorTipe" class="pesan-error">Silakan pilih Takeaway atau Dine In!</div>
+        </div>
+
+        <div class="grup-form">
+          <label for="waktuAmbil">Waktu Ambil / Datang (Wajib) *</label>
+          <select id="waktuAmbil" name="waktuAmbil" required>
+            <option value="">-- Pilih Waktu Ambil --</option>
+            <option value="SEKARANG⚡">SEKARANG⚡</option>
+            <option value="15 Menit Lagi">15 Menit Lagi</option>
+            <option value="30 Menit Lagi">30 Menit Lagi</option>
+            <option value="1 Jam Lagi">1 Jam Lagi</option>
+          </select>
+          <div id="errorWaktu" class="pesan-error">Silakan pilih waktu ambil pesanan!</div>
+        </div>
+
+        <div class="grup-form">
+          <label for="metodePembayaran">Metode Pembayaran (Wajib) *</label>
+          <select id="metodePembayaran" name="metodePembayaran" onchange="tampilkanInfoBayar()" required>
+            <option value="">-- Pilih Metode Pembayaran --</option>
+            <option value="Cash">Cash (Bayar Tunai di Tempat)</option>
+            <option value="Transfer Bank">Transfer Bank</option>
+            <option value="QRIS">QRIS</option>
+          </select>
+          <div id="errorBayar" class="pesan-error">Silakan pilih metode pembayaran!</div>
+          <div id="infoPembayaran" class="kotak-info-bayar"></div>
+        </div>
+
+        <div class="grup-form">
+          <label for="catatanPesanan">Catatan Umum Pesanan (Opsional)</label>
+          <textarea id="catatanPesanan" name="catatanPesanan" rows="2" placeholder="Contoh: Sendok plastik 2, sambal dipisah..."></textarea>
+        </div>
+
+        <button type="submit" id="btnCheckout" class="btn-checkout">
+          Checkout & Kirim ke WhatsApp
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <!-- POPUP MODAL SAAT MENU DIKLIK -->
+  <div id="modalMenu" class="overlay-modal" onclick="tutupModalLuar(event)">
+    <div class="kotak-modal">
+      <div class="header-modal">
+        <img id="modalGambar" src="" alt="Foto Menu">
+        <button type="button" class="btn-tutup-modal" onclick="tutupModal()">&times;</button>
+      </div>
+      
+      <div class="isi-modal">
+        <div id="modalJudul" class="judul-modal">Nama Menu</div>
+        <div id="modalHarga" class="harga-modal">Rp 0</div>
+
+        <!-- Opsi dinamis (Level Pedas untuk makanan / Es-Hangat untuk minuman) -->
+        <div id="wadahOpsiVarian" class="grup-varian"></div>
+
+        <!-- Jumlah Item -->
+        <div class="grup-varian">
+          <span class="label-varian">Jumlah Item</span>
+          <div class="kontrol-jumlah-modal">
+            <button type="button" class="btn-qty-modal" onclick="ubahQtyModal(-1)">-</button>
+            <span id="modalQty" style="font-weight:bold; min-width:20px; text-align:center;">1</span>
+            <button type="button" class="btn-qty-modal" onclick="ubahQtyModal(1)">+</button>
+          </div>
+        </div>
+
+        <!-- Catatan Khusus Item -->
+        <div class="grup-varian" style="margin-bottom:0;">
+          <label for="modalCatatan" class="label-varian">Catatan Item (Opsional)</label>
+          <input type="text" id="modalCatatan" placeholder="Contoh: Tanpa acar, daun bawang banyak...">
+        </div>
+      </div>
+
+      <div class="footer-modal">
+        <button type="button" id="btnTambahModal" class="btn-tambah-keranjang" onclick="masukkanKeKeranjang()">
+          Tambah - Rp 0
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>&copy; 2026 Warung Nasi Goreng &bull; Pemesanan Online</p>
+  </footer>
+
+  <script>
+    const NOMOR_WA_WARUNG = '6282341908599';
+    const NO_REKENING_DUMMY = '061401013494500';
+
+    // Daftar Menu Lengkap dengan Gambar & Tipe Varian
+    // tipeVarian: 'pedas' (muncul pilihan level pedas), 'suhu' (muncul es/hangat), 'polos' (tanpa varian)
+    const daftarMenu = [
+      // MAKANAN
+      { id: 0, kategori: 'makanan', tipeVarian: 'pedas', nama: 'Nasi Goreng Ayam', harga: 15000, img: 'https://i.pinimg.com/1200x/32/88/38/3288383e7e5afe0f49d0d6a0f6251b9a.jpg' },
+      { id: 1, kategori: 'makanan', tipeVarian: 'pedas', nama: 'Nasi Goreng Kambing', harga: 18000, img: 'https://i.pinimg.com/1200x/32/88/38/3288383e7e5afe0f49d0d6a0f6251b9a.jpg' },
+      { id: 2, kategori: 'makanan', tipeVarian: 'pedas', nama: 'Nasi Godok', harga: 15000, img: 'https://i.pinimg.com/736x/52/ce/71/52ce713faf8929267f8bc5c3b42378a5.jpg' },
+      { id: 3, kategori: 'makanan', tipeVarian: 'pedas', nama: 'Bihun Goreng', harga: 15000, img: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=500&q=80https://i.pinimg.com/736x/81/d8/e7/81d8e76371279cfec84c47cac94ec391.jpg' },
+      { id: 4, kategori: 'makanan', tipeVarian: 'pedas', nama: 'Bihun Godog', harga: 15000, img: 'https://i.pinimg.com/736x/b2/1a/c5/b21ac598dc58d4c77db21d05f75900f7.jpg' },
+      { id: 5, kategori: 'makanan', tipeVarian: 'pedas', nama: 'Bakmi Goreng', harga: 15000, img: 'https://i.pinimg.com/736x/3a/8c/1b/3a8c1b78c6e03465acbe5af8d862c1ec.jpg' },
+      { id: 6, kategori: 'makanan', tipeVarian: 'pedas', nama: 'Bakmi Godog', harga: 15000, img: 'https://i.pinimg.com/736x/96/6e/53/966e53973d7a2658c77d02138a6e5766.jpg' },
+      { id: 7, kategori: 'makanan', tipeVarian: 'telur', nama: 'Telur Dadar / Ceplok', harga: 5000, img: 'https://i.pinimg.com/1200x/45/15/f0/4515f00b38572555afce945037b37d1e.jpg' },
+      { id: 8, kategori: 'makanan', tipeVarian: 'polos', nama: 'Ekstra Krupuk', harga: 2000, img: 'https://i.pinimg.com/1200x/4c/0d/73/4c0d73fe1f82f11a7e713f84a2bdfe30.jpg' },
+      // MINUMAN
+      { id: 9, kategori: 'minuman', tipeVarian: 'suhu', nama: 'Jeruk', harga: 5000, img: 'https://images.unsplash.com/photo-1613478223719-2ab802602423?w=500&q=80' },
+      { id: 10, kategori: 'minuman', tipeVarian: 'suhu', nama: 'Teh Manis', harga: 4000, img: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80' },
+      { id: 11, kategori: 'minuman', tipeVarian: 'polos', nama: 'Es Campur', harga: 8000, img: 'https://i.pinimg.com/1200x/20/c7/79/20c779fc12433691536739b1588254a4.jpg' },
+      { id: 12, kategori: 'minuman', tipeVarian: 'polos', nama: 'Es Serut', harga: 8000, img: 'https://i.pinimg.com/1200x/67/e2/84/67e2848f691113c49c1ead98d6837e49.jpg' },
+      { id: 13, kategori: 'minuman', tipeVarian: 'suhu', nama: 'Susu', harga: 5000, img: 'https://i.pinimg.com/736x/8e/3e/43/8e3e438d0141a9082c44b43553c7ca59.jpg' },
+      { id: 14, kategori: 'minuman', tipeVarian: 'suhu', nama: 'Kopi', harga: 5000, img: 'https://i.pinimg.com/736x/a4/81/97/a48197ab93acbed058c5ee921c011278.jpg' }
+    ];
+
+    let keranjang = [];
+    let menuAktif = null;
+    let varianTerpilih = '';
+    let qtyModal = 1;
+
+    function formatRupiah(angka) {
+      return 'Rp ' + angka.toLocaleString('id-ID');
+    }
+
+    // 1. Tampilkan kartu-kartu menu bergambar
+    function tampilkanKartuMenu() {
+      const wadahMakanan = document.getElementById('wadahMakanan');
+      const wadahMinuman = document.getElementById('wadahMinuman');
+      let htmlMakanan = '';
+      let htmlMinuman = '';
+
+      daftarMenu.forEach(function(item) {
+        const kartu = 
+          '<div class="kartu-menu" onclick="bukaModal(' + item.id + ')">' +
+            '<div class="wadah-gambar">' +
+              '<img src="' + item.img + '" alt="' + item.nama + '" loading="lazy">' +
+              '<div class="tombol-plus-kartu">+</div>' +
+            '</div>' +
+            '<div class="info-kartu">' +
+              '<div class="judul-menu">' + item.nama + '</div>' +
+              '<div class="harga-menu">' + formatRupiah(item.harga) + '</div>' +
+            '</div>' +
+          '</div>';
+
+        if (item.kategori === 'makanan') {
+          htmlMakanan += kartu;
+        } else {
+          htmlMinuman += kartu;
+        }
+      });
+
+      wadahMakanan.innerHTML = htmlMakanan;
+      wadahMinuman.innerHTML = htmlMinuman;
+    }
+
+    // 2. Buka Popup Modal saat menu diklik
+    function bukaModal(id) {
+      menuAktif = daftarMenu.find(function(m) { return m.id === id; });
+      qtyModal = 1;
+      varianTerpilih = '';
+
+      document.getElementById('modalGambar').src = menuAktif.img;
+      document.getElementById('modalJudul').textContent = menuAktif.nama;
+      document.getElementById('modalHarga').textContent = formatRupiah(menuAktif.harga);
+      document.getElementById('modalQty').textContent = qtyModal;
+      document.getElementById('modalCatatan').value = '';
+
+      const wadahVarian = document.getElementById('wadahOpsiVarian');
+      let opsiList = [];
+      let judulVarian = '';
+
+      if (menuAktif.tipeVarian === 'pedas') {
+        judulVarian = 'Pilih Level Pedas';
+        opsiList = ['Tidak Pedas', 'Sedang', 'Pedas', 'Ekstra Pedas'];
+      } else if (menuAktif.tipeVarian === 'suhu') {
+        judulVarian = 'Pilih Penyajian';
+        opsiList = ['Es (Dingin)', 'Hangat'];
+      } else if (menuAktif.tipeVarian === 'telur') {
+        judulVarian = 'Pilih Jenis Telur';
+        opsiList = ['Telur Dadar', 'Telur Ceplok'];
+      }
+
+      if (opsiList.length > 0) {
+        varianTerpilih = opsiList[0]; // Otomatis pilih opsi pertama sebagai default
+        let tombolOpsi = '';
+        opsiList.forEach(function(opsi, index) {
+          const kelasAktif = index === 0 ? 'aktif' : '';
+          tombolOpsi += '<button type="button" class="chip-opsi ' + kelasAktif + '" onclick="pilihVarian(this, \'' + opsi + '\')">' + opsi + '</button>';
+        });
+        wadahVarian.innerHTML = '<span class="label-varian">' + judulVarian + '</span><div class="pilihan-chip">' + tombolOpsi + '</div>';
+        wadahVarian.style.display = 'block';
+      } else {
+        wadahVarian.innerHTML = '';
+        wadahVarian.style.display = 'none';
+      }
+
+      updateTombolTambahModal();
+      document.getElementById('modalMenu').style.display = 'flex';
+    }
+
+    function pilihVarian(elemen, nilai) {
+      varianTerpilih = nilai;
+      document.querySelectorAll('.chip-opsi').forEach(function(btn) {
+        btn.classList.remove('aktif');
+      });
+      elemen.classList.add('aktif');
+    }
+
+    function ubahQtyModal(perubahan) {
+      qtyModal += perubahan;
+      if (qtyModal < 1) qtyModal = 1;
+      document.getElementById('modalQty').textContent = qtyModal;
+      updateTombolTambahModal();
+    }
+
+    function updateTombolTambahModal() {
+      const subtotal = menuAktif.harga * qtyModal;
+      document.getElementById('btnTambahModal').textContent = 'Tambah - ' + formatRupiah(subtotal);
+    }
+
+    function tutupModal() {
+      document.getElementById('modalMenu').style.display = 'none';
+    }
+
+    function tutupModalLuar(e) {
+      if (e.target.id === 'modalMenu') tutupModal();
+    }
+
+    // 3. Masukkan pilihan dari Modal ke Keranjang
+    function masukkanKeKeranjang() {
+      const catatanItem = document.getElementById('modalCatatan').value.trim();
+      keranjang.push({
+        nama: menuAktif.nama,
+        varian: varianTerpilih,
+        qty: qtyModal,
+        hargaSatuan: menuAktif.harga,
+        subtotal: menuAktif.harga * qtyModal,
+        catatan: catatanItem
+      });
+
+      tutupModal();
+      tampilkanKeranjang();
+    }
+
+    function hapusDariKeranjang(index) {
+      keranjang.splice(index, 1);
+      tampilkanKeranjang();
+    }
+
+    function tampilkanKeranjang() {
+      const wadah = document.getElementById('wadahKeranjang');
+      let totalBayar = 0;
+
+      if (keranjang.length === 0) {
+        wadah.innerHTML = '<p style="color:#888; font-size:0.9rem;">Belum ada menu dipilih. Klik gambar menu di atas untuk menambahkan.</p>';
+        document.getElementById('teksTotalHarga').textContent = 'Rp 0';
+        return;
+      }
+
+      let html = '';
+      keranjang.forEach(function(item, idx) {
+        totalBayar += item.subtotal;
+        const infoVarian = item.varian ? ' • ' + item.varian : '';
+        const infoCatatan = item.catatan ? '<small>Catatan: ' + item.catatan + '</small>' : '';
+
+        html += 
+          '<div class="item-keranjang">' +
+            '<div class="detail-item-keranjang">' +
+              '<strong>' + item.nama + ' (' + item.qty + 'x)</strong>' +
+              '<small>' + formatRupiah(item.subtotal) + infoVarian + '</small>' +
+              infoCatatan +
+            '</div>' +
+            '<button type="button" class="btn-hapus-item" onclick="hapusDariKeranjang(' + idx + ')">Hapus</button>' +
+          '</div>';
+      });
+
+      wadah.innerHTML = html;
+      document.getElementById('teksTotalHarga').textContent = formatRupiah(totalBayar);
+    }
+
+    // 4. Info Pembayaran Pintar
+    function tampilkanInfoBayar() {
+      const metode = document.getElementById('metodePembayaran').value;
+      const kotak = document.getElementById('infoPembayaran');
+
+      if (metode === '') {
+        kotak.style.display = 'none';
+        kotak.innerHTML = '';
+        return;
+      }
+
+      kotak.style.display = 'block';
+
+      if (metode === 'Cash') {
+        kotak.innerHTML = '<strong>💵 Pembayaran Tunai (Cash)</strong><br>Silakan bayar langsung di kasir warung saat pesanan diambil atau disajikan.';
+      } else if (metode === 'Transfer Bank') {
+        kotak.innerHTML = 
+          '<strong>🏦 Transfer Bank (BCA)</strong><br>' +
+          'a.n. <strong>Warung Nasi Goreng (Dummy)</strong>' +
+          '<div class="baris-rek">' +
+            '<span id="teksNorek" style="font-weight:bold; font-size:1rem;">' + NO_REKENING_DUMMY + '</span>' +
+            '<button type="button" id="btnSalinRek" class="btn-salin" onclick="salinRekening()">Salin No. Rekening</button>' +
+          '</div>' +
+          '<small style="color:#666; display:block; margin-top:6px;">*Kirim bukti transfer saat chat WhatsApp terbuka nanti ya.</small>';
+      } else if (metode === 'QRIS') {
+        kotak.innerHTML = 
+          '<div class="wadah-qris">' +
+            '<strong>📱 Scan QRIS Warung Nasi Goreng</strong><br>' +
+            '<small style="color:#666;">NMID: ID102030405060 (Contoh Dummy)</small><br><br>' +
+            '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
+              '<rect width="100" height="100" fill="#ffffff"/>' +
+              '<rect x="10" y="10" width="25" height="25" fill="none" stroke="#000" stroke-width="5"/>' +
+              '<rect x="17" y="17" width="11" height="11" fill="#000"/>' +
+              '<rect x="65" y="10" width="25" height="25" fill="none" stroke="#000" stroke-width="5"/>' +
+              '<rect x="72" y="17" width="11" height="11" fill="#000"/>' +
+              '<rect x="10" y="65" width="25" height="25" fill="none" stroke="#000" stroke-width="5"/>' +
+              '<rect x="17" y="72" width="11" height="11" fill="#000"/>' +
+              '<rect x="42" y="12" width="6" height="6" fill="#000"/><rect x="52" y="18" width="6" height="12" fill="#000"/>' +
+              '<rect x="12" y="42" width="12" height="6" fill="#000"/><rect x="30" y="45" width="15" height="6" fill="#000"/>' +
+              '<rect x="52" y="42" width="8" height="8" fill="#1b4332"/><rect x="68" y="45" width="18" height="6" fill="#000"/>' +
+              '<rect x="42" y="58" width="6" height="16" fill="#000"/><rect x="56" y="62" width="12" height="6" fill="#000"/>' +
+              '<rect x="75" y="62" width="12" height="12" fill="#000"/><rect x="45" y="80" width="20" height="8" fill="#000"/>' +
+              '<rect x="72" y="80" width="15" height="8" fill="#000"/>' +
+            '</svg><br>' +
+            '<small style="color:#666;">Scan pakai GoPay, OVO, DANA, ShopeePay, atau M-Banking.</small>' +
+          '</div>';
+      }
+    }
+
+    function salinRekening() {
+      navigator.clipboard.writeText(NO_REKENING_DUMMY).then(function() {
+        const btn = document.getElementById('btnSalinRek');
+        btn.textContent = 'Tersalin ✓';
+        btn.style.backgroundColor = '#2e7d32';
+        setTimeout(function() {
+          btn.textContent = 'Salin No. Rekening';
+          btn.style.backgroundColor = '#1b4332';
+        }, 2000);
+      });
+    }
+
+    function aturTanggalMinimal() {
+      const hariIni = new Date();
+      const yyyy = hariIni.getFullYear();
+      const mm = String(hariIni.getMonth() + 1).padStart(2, '0');
+      const dd = String(hariIni.getDate()).padStart(2, '0');
+      const formatHariIni = yyyy + '-' + mm + '-' + dd;
+      
+      const inputTanggal = document.getElementById('tanggalPesan');
+      inputTanggal.min = formatHariIni;
+      inputTanggal.value = formatHariIni;
+    }
+
+    tampilkanKartuMenu();
+    aturTanggalMinimal();
+
+    // 5. Submit Checkout ke Google Sheets & WhatsApp
+    document.getElementById('formPesanan').addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      document.querySelectorAll('.pesan-error').forEach(function(el) {
+        el.style.display = 'none';
+      });
+      const kotakSukses = document.getElementById('kotakSukses');
+      kotakSukses.style.display = 'none';
+
+      const nama = document.getElementById('namaPemesan').value.trim();
+      const tanggal = document.getElementById('tanggalPesan').value;
+      const tipe = document.getElementById('tipePesanan').value;
+      const waktuAmbil = document.getElementById('waktuAmbil').value;
+      const pembayaran = document.getElementById('metodePembayaran').value;
+      const catatanUmum = document.getElementById('catatanPesanan').value.trim();
+
+      let totalPorsi = 0;
+      let totalHarga = 0;
+      let listSheets = [];
+      let listWhatsApp = '';
+
+      keranjang.forEach(function(item) {
+        totalPorsi += item.qty;
+        totalHarga += item.subtotal;
+        const teksVarian = item.varian ? ' [' + item.varian + ']' : '';
+        const teksCat = item.catatan ? ' (Cat: ' + item.catatan + ')' : '';
+        
+        listSheets.push(item.nama + teksVarian + ' ' + item.qty + 'x' + teksCat);
+        listWhatsApp += '- ' + item.nama + teksVarian + ' (' + item.qty + 'x)\n  Harga: ' + formatRupiah(item.subtotal) + (item.catatan ? '\n  Catatan: ' + item.catatan : '') + '\n';
+      });
+
+      let adaError = false;
+
+      if (totalPorsi < 1) {
+        document.getElementById('errorPorsi').style.display = 'block';
+        adaError = true;
+      }
+      if (nama === '') {
+        document.getElementById('errorNama').style.display = 'block';
+        adaError = true;
+      }
+
+      const hariIni = new Date();
+      const yyyy = hariIni.getFullYear();
+      const mm = String(hariIni.getMonth() + 1).padStart(2, '0');
+      const dd = String(hariIni.getDate()).padStart(2, '0');
+      const hariIniStr = yyyy + '-' + mm + '-' + dd;
+
+      if (!tanggal || tanggal < hariIniStr) {
+        document.getElementById('errorTanggal').style.display = 'block';
+        adaError = true;
+      }
+      if (tipe === '') {
+        document.getElementById('errorTipe').style.display = 'block';
+        adaError = true;
+      }
+      if (waktuAmbil === '') {
+        document.getElementById('errorWaktu').style.display = 'block';
+        adaError = true;
+      }
+      if (pembayaran === '') {
+        document.getElementById('errorBayar').style.display = 'block';
+        adaError = true;
+      }
+
+      if (adaError) return;
+
+      const btn = document.getElementById('btnCheckout');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan pesanan...';
+
+      const dataKirim = {
+        nama: nama,
+        tanggal: tanggal,
+        tipe: tipe,
+        waktuAmbil: waktuAmbil,
+        pembayaran: pembayaran,
+        totalPorsi: totalPorsi,
+        detailPesanan: listSheets.join(', '),
+        totalHarga: formatRupiah(totalHarga),
+        catatan: catatanUmum
+      };
+
+      const teksCatatanUmum = catatanUmum ? '\n*Catatan Umum:* ' + catatanUmum : '';
+      const pesanWA = 
+        '*Format Order: Warung Nasi Goreng*\n' +
+        '--------------------------------\n' +
+        '*Atas Nama:* ' + nama + '\n' +
+        '*Tipe:* ' + tipe + '\n' +
+        '*Tanggal:* ' + tanggal + '\n' +
+        '*Waktu Ambil:* ' + waktuAmbil + '\n' +
+        '*Pembayaran:* ' + pembayaran + '\n' +
+        '--------------------------------\n' +
+        listWhatsApp.trim() + teksCatatanUmum + '\n' +
+        '--------------------------------\n' +
+        '*Total: ' + formatRupiah(totalHarga) + '*\n\n' +
+        '_Pesan ini dikirim otomatis. Silahkan konfirmasi pesanan ini untuk melanjutkan pembayaran_';
+
+      const linkWA = 'https://wa.me/' + NOMOR_WA_WARUNG + '?text=' + encodeURIComponent(pesanWA);
+
+      google.script.run
+        .withSuccessHandler(function(responSukses) {
+          kotakSukses.innerHTML = responSukses + '<br><a href="' + linkWA + '" target="_blank" style="color:#1b5e20; text-decoration:underline;">Klik di sini jika WhatsApp tidak terbuka otomatis</a>';
+          kotakSukses.style.display = 'block';
+
+          keranjang = [];
+          tampilkanKeranjang();
+          document.getElementById('formPesanan').reset();
+          tampilkanInfoBayar();
+          aturTanggalMinimal();
+
+          btn.disabled = false;
+          btn.textContent = 'Checkout & Kirim ke WhatsApp';
+
+          window.open(linkWA, '_blank');
+        })
+        .withFailureHandler(function(error) {
+          alert('Gagal menyimpan: ' + error.message);
+          btn.disabled = false;
+          btn.textContent = 'Checkout & Kirim ke WhatsApp';
+        })
+        .simpanPesanan(dataKirim);
+    });
+  </script>
+</body>
+</html>
